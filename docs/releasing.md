@@ -20,6 +20,7 @@ The version is written in three places, and `bin/check-version` (run by
    `## [x.y.z] - YYYY-MM-DD` and add an empty `## [Unreleased]` above it.
    Update the compare links at the bottom.
 2. Set `VERSION` in `nell.pro` and `pkgver` in `pkgbuild/PKGBUILD`; reset `pkgrel=1`.
+   Point the `git clone --branch` line in `README.md` § Install at the new tag.
 3. `bin/test`: the version check and the suite must both pass.
 4. `bin/install`, then `nell --version` to confirm the installed binary.
 5. Commit as `Release x.y.z`, run `git tag -a vx.y.z -m "Nell x.y.z"`, and

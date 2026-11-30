@@ -212,16 +212,17 @@ bin/install   # build and install the Arch package, so it's in the app launcher
 
 ## Install
 
-On Arch or Omarchy, from a clone:
+On Arch or Omarchy, from a clone of the latest release:
 
 ```sh
-git clone https://github.com/jvandenbos/nell.git
+git clone --branch v1.0.0 https://github.com/jvandenbos/nell.git
 cd nell
 bin/install   # builds, then makepkg -si (asks for sudo)
 ```
 
 Depends on `qt6-base`, `qt6-declarative`, `qt6-svg`, `qt6-wayland`,
-`poppler-qt6`, `libarchive`, and `xdg-desktop-portal`.
+`poppler-qt6`, `libarchive`, `zlib`, and `xdg-desktop-portal`; building
+needs `base-devel`.
 
 ## License
 
