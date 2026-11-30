@@ -28,7 +28,8 @@ Where Nell is going is [docs/roadmap.md](docs/roadmap.md). This is what's open n
   entry in `src/i18n/{da,de,es-MX,fr,nl}.json` and show in English. Found
   2026-11-18; the strings added that day are translated.
 - [ ] omarchy-pkgs PR #1674 still waits for a maintainer's `build-approved`
-  (at 0.5.0 with `zlib` since 2026-11-18; builds and passes in their builder).
+  (at 1.0.0 since 2026-11-30, `d2307d77`; built and checked in
+  archlinux:base-devel from the tag's tarball, 67 tests pass).
 - [ ] aarch64 was last built at 0.3.0.
 - [ ] Auto page turn and the paragraph style have only been run under Xvfb
   with the software renderer, never on a real Omarchy session.
