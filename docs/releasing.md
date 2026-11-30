@@ -33,6 +33,14 @@ The version is written in three places, and `bin/check-version` (run by
    gh release create vx.y.z --verify-tag --latest --title "Nell x.y.z" --notes-file /tmp/nell-notes.md
    ```
 
+   Then attach a package built from the tag, not the checkout: build the
+   published recipe (`pkgbuilds/nell/` in the omarchy-pkgs fork, bumped to
+   the new tag and checksum) in `archlinux:base-devel` as shown under
+   "The Omarchy package", `gh release upload vx.y.z nell-x.y.z-1-x86_64.pkg.tar.zst`,
+   and put the `pacman -U` line and the package's SHA-256 at the top of the
+   notes. Download it back with curl and compare the checksum. The README's
+   `pacman -U` line names the version too.
+
    `--verify-tag` refuses if the tag has not been pushed; `--latest` keeps
    the newest version pinned at the top. 0.1.0 to 0.3.0 were created this
    way after the fact on 2026-10-26.

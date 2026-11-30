@@ -212,7 +212,14 @@ bin/install   # build and install the Arch package, so it's in the app launcher
 
 ## Install
 
-On Arch or Omarchy, from a clone of the latest release:
+On Arch or Omarchy (x86_64), the package attached to the
+[latest release](https://github.com/jvandenbos/nell/releases/latest):
+
+```sh
+sudo pacman -U https://github.com/jvandenbos/nell/releases/download/v1.0.0/nell-1.0.0-1-x86_64.pkg.tar.zst
+```
+
+Or build it yourself from a clone of the release:
 
 ```sh
 git clone --branch v1.0.0 https://github.com/jvandenbos/nell.git
