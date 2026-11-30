@@ -3,6 +3,7 @@
 #include <QCursor>
 #include <QGuiApplication>
 #include <QPainter>
+#include <QQuickWindow>
 #include <QStyleHints>
 
 PageView::PageView(QQuickItem *parent) : QQuickPaintedItem(parent) {
@@ -49,6 +50,17 @@ void PageView::setGap(double gap) {
 void PageView::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) {
     QQuickPaintedItem::geometryChange(newGeometry, oldGeometry);
     updateGeometry();
+}
+
+void PageView::itemChange(ItemChange change, const ItemChangeData &value) {
+    QQuickPaintedItem::itemChange(change, value);
+    if (change != ItemSceneChange && change != ItemDevicePixelRatioHasChanged)
+        return;
+    const qreal ratio = window() ? window()->effectiveDevicePixelRatio() : 1.0;
+    if (qFuzzyCompare(ratio, m_pixelRatio))
+        return;
+    m_pixelRatio = ratio;
+    emit pixelRatioChanged();
 }
 
 void PageView::updateGeometry() {

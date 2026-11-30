@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-11-30
+
+### Fixed
+
+- PDF text was soft on a fractionally scaled screen. Qt Quick paints on a
+  full-resolution surface but passes the screen's scale as a painter
+  transform, so Nell rendered each page at the logical size and the scale
+  stretched it (1.6 times on gargoyle). Pages are now rendered at the pixels
+  they cover and put down one to one; pictures in EPUBs get the same.
+- The page sits on whole screen pixels at a fractional scale, so Qt Quick
+  doesn't smooth it again on the way out. It reads the window's real scale:
+  QML's `Screen.devicePixelRatio` reports the output's rounded one (2, not 1.6).
+
 ## [0.5.0] - 2026-11-18
 
 ### Added
@@ -234,7 +247,8 @@ All notable changes to this project are documented here. The format follows
 - `quire list`, `add`, `info`, `notes`, and `skill` commands for scripts and agents.
 - Danish, Dutch, French, German, and Spanish translations.
 
-[Unreleased]: https://github.com/jvandenbos/nell/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/jvandenbos/nell/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/jvandenbos/nell/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/jvandenbos/nell/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/jvandenbos/nell/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/jvandenbos/nell/compare/v0.3.0...v0.4.0

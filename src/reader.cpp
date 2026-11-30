@@ -105,8 +105,8 @@ public:
     void drawObject(QPainter *painter, const QRectF &rect, QTextDocument *document, int,
                     const QTextFormat &format) override {
         const QString path = static_cast<BookDocument *>(document)->imagePath(format.toImageFormat().name());
-        const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
-        const QSize size = (rect.size() * ratio).toSize();
+        // The screen's scale, wherever Qt put it: the surface or the transform.
+        const QSize size = painter->deviceTransform().mapRect(rect).size().toSize();
         if (path.isEmpty() || size.isEmpty())
             return;
         const QString key = QStringLiteral("%1@%2x%3").arg(path).arg(size.width()).arg(size.height());
@@ -1532,7 +1532,7 @@ QTransform Reader::pdfTransform(int column) const {
     return transform;
 }
 
-QImage Reader::pdfImage(int page, const QSize &size, qreal ratio) const {
+QImage Reader::pdfImage(int page, const QSize &size) const {
     const bool dark = m_preferences->darkPage();
     const QString key = QStringLiteral("%1:%2x%3:%4").arg(page).arg(size.width()).arg(size.height()).arg(dark);
     if (QImage *cached = m_pdfImages.object(key))
@@ -1547,7 +1547,6 @@ QImage Reader::pdfImage(int page, const QSize &size, qreal ratio) const {
     // Dark themes read a PDF as light text on dark, like the rest of the book.
     if (dark)
         image.invertPixels();
-    image.setDevicePixelRatio(ratio);
     m_pdfImages.insert(key, new QImage(image), qMax<qsizetype>(1, image.sizeInBytes() / 1024));
     return image;
 }
@@ -1557,7 +1556,6 @@ void Reader::paintPdf(QPainter *painter, int column) {
     const QTransform transform = pdfTransform(column);
     const QSizeF points = m_pdf->page(page)->pageSizeF();
     const QRectF target = transform.mapRect(QRectF(QPointF(0, 0), points));
-    const qreal ratio = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
     painter->save();
     // In fit text only this slice shows: the next one starts with the line
     // this one stopped above.
@@ -1567,9 +1565,21 @@ void Reader::paintPdf(QPainter *painter, int column) {
         clip.setHeight(qMin(clip.height(), (span.second - span.first) * transform.m22()));
     }
     painter->setClipRect(clip);
-    const QImage image = pdfImage(page, (target.size() * ratio).toSize(), ratio);
-    if (!image.isNull())
-        painter->drawImage(target, image);
+    // Render the page at the size it covers in screen pixels and put it down
+    // one to one. Qt Quick paints on a full-resolution surface but hands the
+    // screen's scale over as a painter transform, not as the surface's pixel
+    // ratio, so at 1.6 (gargoyle) a page rendered at the logical size was
+    // stretched 1.6 times and every letter went soft.
+    const QRectF onScreen = painter->deviceTransform().mapRect(target);
+    const QRect pixels(qRound(onScreen.x()), qRound(onScreen.y()), qRound(onScreen.width()), qRound(onScreen.height()));
+    const QImage image = pdfImage(page, pixels.size());
+    if (!image.isNull()) {
+        const qreal surface = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
+        painter->save();
+        painter->setWorldTransform(QTransform::fromScale(1 / surface, 1 / surface));
+        painter->drawImage(pixels.topLeft(), image);
+        painter->restore();
+    }
 
     const bool dark = m_preferences->darkPage();
     painter->setCompositionMode(dark ? QPainter::CompositionMode_Screen : QPainter::CompositionMode_Multiply);

@@ -466,10 +466,24 @@ Item {
         source: reader
         columns: view.columns
         gap: view.gap
-        width: Math.floor(view.columnWidth * view.columns + view.gap * (view.columns - 1))
-        height: Math.floor(view.height - view.topMargin - view.bottomMargin)
-        x: Math.round((view.width - width) / 2)
-        y: view.topMargin
+        // Whole in logical and screen pixels both. Qt Quick sizes the page's
+        // texture from whole logical pixels, and at a fractional scale (1.6 on
+        // gargoyle, where a logical pixel is 1.6 screen ones) a page placed or
+        // sized between screen pixels is smoothed soft on its way out. At 1.6
+        // that means steps of 5 (8 screen pixels); at 1.5, of 2.
+        function snap(v) {
+            const r = pixelRatio
+            let step = 1
+            while (step < 8 && Math.abs(step * r - Math.round(step * r)) > 1e-6)
+                ++step
+            if (step === 8)
+                step = 1
+            return Math.floor(v / step) * step
+        }
+        width: snap(view.columnWidth * view.columns + view.gap * (view.columns - 1))
+        height: snap(view.height - view.topMargin - view.bottomMargin)
+        x: snap((view.width - width) / 2)
+        y: snap(view.topMargin)
         focus: true
         activeFocusOnTab: true
         transform: Translate { id: shift }

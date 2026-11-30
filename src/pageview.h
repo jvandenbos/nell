@@ -15,6 +15,9 @@ class PageView : public QQuickPaintedItem {
     Q_PROPERTY(int columns READ columns WRITE setColumns NOTIFY columnsChanged)
     Q_PROPERTY(double gap READ gap WRITE setGap NOTIFY gapChanged)
     Q_PROPERTY(QRectF selectionRect READ selectionRect NOTIFY selectionRectChanged)
+    // The window's real scale (1.6 on gargoyle). QML's Screen.devicePixelRatio
+    // gives the output's whole-number one (2) instead.
+    Q_PROPERTY(qreal pixelRatio READ pixelRatio NOTIFY pixelRatioChanged)
 
 public:
     explicit PageView(QQuickItem *parent = nullptr);
@@ -26,6 +29,7 @@ public:
     double gap() const { return m_gap; }
     void setGap(double gap);
     QRectF selectionRect() const { return m_selectionRect; }
+    qreal pixelRatio() const { return m_pixelRatio; }
 
     void paint(QPainter *painter) override;
 
@@ -34,6 +38,7 @@ signals:
     void columnsChanged();
     void gapChanged();
     void selectionRectChanged();
+    void pixelRatioChanged();
     // A plain click that wasn't on a link or highlight: the view decides
     // whether it turns the page or shows the controls.
     void tapped(double x, double y);
@@ -47,6 +52,7 @@ signals:
 
 protected:
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
+    void itemChange(ItemChange change, const ItemChangeData &value) override;
     void mousePressEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
@@ -66,6 +72,7 @@ private:
     bool m_dragging = false;
     bool m_pressed = false;
     QRectF m_selectionRect;
+    qreal m_pixelRatio = 1;
     // A click waits out the double-click interval, so the first half of a
     // double-click on a word never turns the page.
     QTimer m_tapTimer;

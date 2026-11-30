@@ -319,7 +319,7 @@ private:
     QRectF columnRect(int column) const;
     QTransform pdfTransform(int column) const;
     const QList<Word> &pdfWords(int page) const;
-    QImage pdfImage(int page, const QSize &size, qreal ratio) const;
+    QImage pdfImage(int page, const QSize &size) const;
     void paintEpub(QPainter *painter, int column);
     void paintPdf(QPainter *painter, int column);
     QList<QRectF> pdfRects(int page, int start, int end) const;

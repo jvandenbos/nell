@@ -4,16 +4,11 @@ Where Nell is going is [docs/roadmap.md](docs/roadmap.md). This is what's open n
 
 ## Next session (parked 2026-11-19)
 
-- [ ] **Fonts are sometimes hard to read** (Jan). Not diagnosed. Three
-  answers settle where to look: is it EPUBs, PDFs or both; is it the letters
-  (fuzzy, thin, grey) or the typeface (cramped, old-fashioned); and which
-  typeface does Appearance show as selected? Best done looking at gargoyle,
-  which didn't answer on the LAN that night.
-  Guesses so far, none checked on his machine: Nell bundles no typeface, so
-  the default is whichever of the list in `src/preferences.cpp` is installed;
-  hinting is off (`src/reader.cpp`), which can look soft at 1× scale; PDF
-  pages are inverted images in dark themes, which may thin the letters.
-  Likely fixes: bundle Literata as the default, then a weight control.
+- [ ] **Fonts are sometimes hard to read** (Jan). PDF half found and fixed
+  in 0.5.1 (2026-11-30): pages were rendered at 1× and stretched to the
+  screen's 1.6×. Ask Jan whether PDFs read well now, and whether EPUB text
+  still looks soft; if it does, bundling Literata and a weight control are
+  the next ideas.
 - [ ] **A native Apple Nell** (iPad, iPhone, Mac), waiting on Jan's go before
   a spec is written or a repo made. Agreed so far: native per platform, not
   a Qt port; built for Jan first; the goal is amazing reading, not a Preview

@@ -804,6 +804,82 @@ private slots:
         QVERIFY(inked > 100);
     }
 
+    // On a fractionally scaled screen (gargoyle runs at 1.6) a PDF page must
+    // reach the screen as Poppler drew it, pixel for pixel. Drawn off the
+    // pixel grid or a pixel off in size, it gets resampled and the letters go
+    // soft.
+    void pdfPagesAreNotResampledAtFractionalScale_data()
+    {
+        QTest::addColumn<bool>("quick");
+        QTest::newRow("Qt Quick's transform") << true;
+        QTest::newRow("the surface's pixel ratio") << false;
+    }
+
+    void pdfPagesAreNotResampledAtFractionalScale()
+    {
+        QTemporaryDir dir;
+        Library library(dir.path() + "/data", dir.path() + "/cache");
+        Preferences preferences(nullptr, dir.path() + "/nell.conf");
+        const QString path = makeTextPdf(dir.path() + "/large.pdf", 20, 1);
+        const QString id = library.add(path);
+        QVERIFY2(!id.isEmpty(), qPrintable(library.error()));
+        Reader reader(&library, &preferences);
+        QVERIFY(reader.openBook(id));
+        reader.setGeometry(1203, 651, 1, 0);
+        QVERIFY(!reader.fitText());
+
+        const qreal ratio = 1.6;
+        QFETCH(bool, quick);
+        QImage image(QSize(1203, 651) * ratio, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::white);
+        QPainter painter(&image);
+        // Qt Quick paints on a full-size surface and passes the scale as a
+        // transform; a QImage or widget carries it as its pixel ratio.
+        if (quick)
+            painter.scale(ratio, ratio);
+        else
+            image.setDevicePixelRatio(ratio);
+        if (!quick) {
+            painter.end();
+            painter.begin(&image);
+        }
+        reader.paint(&painter, QSizeF(1203, 651));
+        painter.end();
+
+        // Poppler's own render, at the size the page fills on screen.
+        auto document = Poppler::Document::load(path);
+        document->setRenderHint(Poppler::Document::Antialiasing);
+        document->setRenderHint(Poppler::Document::TextAntialiasing);
+        document->setRenderHint(Poppler::Document::TextHinting);
+        auto page = document->page(0);
+        const QSizeF points = page->pageSizeF();
+        const double scale = qMin(1203 / points.width(), 651 / points.height());
+        const int width = qRound(points.width() * scale * ratio);
+        const double dpi = 72.0 * width / points.width();
+        const QImage poppler = page->renderToImage(dpi, dpi).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        const QImage screen = image.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+
+        // Find where the page landed, then compare every pixel.
+        const int left = qRound((1203 - points.width() * scale) / 2 * ratio);
+        const int top = qRound((651 - points.height() * scale) / 2 * ratio);
+        double best = 1e9;
+        for (int dy = -2; dy <= 2; ++dy)
+            for (int dx = -2; dx <= 2; ++dx) {
+                qint64 total = 0, count = 0;
+                for (int y = 4; y < poppler.height() - 4; ++y)
+                    for (int x = 4; x < poppler.width() - 4; ++x) {
+                        const int sx = left + dx + x, sy = top + dy + y;
+                        if (sx < 0 || sy < 0 || sx >= screen.width() || sy >= screen.height())
+                            continue;
+                        total += qAbs(qGray(screen.pixel(sx, sy)) - qGray(poppler.pixel(x, y)));
+                        ++count;
+                    }
+                if (count)
+                    best = qMin(best, double(total) / count);
+            }
+        QVERIFY2(best < 0.05, qPrintable(QString("mean difference %1 grey levels per pixel").arg(best)));
+    }
+
     void smallPrintPdfsFitTextToSize()
     {
         QTemporaryDir dir;
