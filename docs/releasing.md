@@ -1,7 +1,9 @@
 # Releasing
 
-Nell uses [Semantic Versioning](https://semver.org/). While it's 0.x, a minor
-bump may break things, and a change to a [file format](file-formats.md)
+Nell uses [Semantic Versioning](https://semver.org/). Since 1.0.0
+(2026-11-30) the command line (commands, flags, `--json` output) and the
+[file formats](file-formats.md) are stable: a minor release may only add to
+them, and a change that breaks either needs 2.0. A change to a file format
 also bumps that file's own `version` field.
 
 The version is written in three places, and `bin/check-version` (run by

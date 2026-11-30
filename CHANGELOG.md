@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-30
+
+Nell is 1.0: an EPUB and PDF reader for Omarchy that has been read on daily
+since October, with fit text, two-page spreads, time left at your own pace,
+highlights and notes, a dictionary and Words list, free catalogs (Project
+Gutenberg and four more), offline dictionaries, a reading record, and a JSON
+command line.
+
+### Changed
+
+- The command line (its commands, flags and `--json` output) and the file
+  formats in `docs/file-formats.md` are now stable. A change that breaks
+  either waits for 2.0; until then, new fields and commands only add.
+
 ## [0.5.1] - 2026-11-30
 
 ### Fixed
@@ -247,7 +261,8 @@ All notable changes to this project are documented here. The format follows
 - `quire list`, `add`, `info`, `notes`, and `skill` commands for scripts and agents.
 - Danish, Dutch, French, German, and Spanish translations.
 
-[Unreleased]: https://github.com/jvandenbos/nell/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/jvandenbos/nell/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/jvandenbos/nell/compare/v0.5.1...v1.0.0
 [0.5.1]: https://github.com/jvandenbos/nell/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/jvandenbos/nell/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/jvandenbos/nell/compare/v0.4.0...v0.4.1

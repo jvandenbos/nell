@@ -7,7 +7,7 @@ TEMPLATE = app
 
 # The release version. pkgbuild/PKGBUILD and CHANGELOG.md must agree;
 # bin/check-version (run by bin/test) fails when they drift. See docs/releasing.md.
-VERSION = 0.5.1
+VERSION = 1.0.0
 DEFINES += NELL_VERSION=\\\"$$VERSION\\\"
 
 HEADERS += \
