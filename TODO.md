@@ -4,11 +4,11 @@ Where Nell is going is [docs/roadmap.md](docs/roadmap.md). This is what's open n
 
 ## Next session (parked 2026-11-19)
 
-- [ ] **Fonts are sometimes hard to read** (Jan). PDF half found and fixed
-  in 0.5.1 (2026-11-30): pages were rendered at 1× and stretched to the
-  screen's 1.6×. Ask Jan whether PDFs read well now, and whether EPUB text
-  still looks soft; if it does, bundling Literata and a weight control are
-  the next ideas.
+- [ ] **EPUB text: still soft?** The PDF half of "fonts are hard to read" is
+  fixed in 0.5.1 and Jan confirmed it on gargoyle (2026-11-30: "so much more
+  readable"): pages were rendered at 1× and stretched to the screen's 1.6×.
+  Ask whether EPUBs bother him too; if so, bundling Literata and a weight
+  control are the next ideas.
 - [ ] **A native Apple Nell** (iPad, iPhone, Mac), waiting on Jan's go before
   a spec is written or a repo made. Agreed so far: native per platform, not
   a Qt port; built for Jan first; the goal is amazing reading, not a Preview
