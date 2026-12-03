@@ -31,8 +31,6 @@ Where Nell is going is [docs/roadmap.md](docs/roadmap.md). This is what's open n
   suspects are hyphenating and laying out every chapter before the first
   page shows. Laying out the chapter being read first, and the rest after,
   would hide it.
-- [ ] Rendering ahead and the background text have only run headless
-  (`bin/bench`, the tests); not yet read on in the real window.
 
 - [ ] Translations are behind: 114 interface strings added since round one
   (catalogs, the reading record, highlight colors, go-to, and more) have no
