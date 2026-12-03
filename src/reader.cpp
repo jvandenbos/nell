@@ -28,6 +28,7 @@
 #include <QUrl>
 #include <QUuid>
 #include <cmath>
+#include <QtConcurrent/QtConcurrentRun>
 #include <poppler-qt6.h>
 
 // A chapter of an EPUB as Qt's rich text document. It reads stylesheets
@@ -211,10 +212,55 @@ QSet<QString> noteRefsIn(const QString &html, const QString &chapterPath) {
 }
 }
 
+namespace {
+void setPdfHints(Poppler::Document *document) {
+    document->setRenderHint(Poppler::Document::Antialiasing);
+    document->setRenderHint(Poppler::Document::TextAntialiasing);
+    document->setRenderHint(Poppler::Document::TextHinting);
+}
+
+QImage renderPdfPage(Poppler::Document *document, int page, const QSize &size, bool dark) {
+    const auto pdfPage = document->page(page);
+    if (!pdfPage)
+        return {};
+    const double dpi = 72.0 * size.width() / pdfPage->pageSizeF().width();
+    QImage image = pdfPage->renderToImage(dpi, dpi);
+    if (image.isNull())
+        return {};
+    // Dark themes read a PDF as light text on dark, like the rest of the book.
+    if (dark)
+        image.invertPixels();
+    return image;
+}
+
+QString pdfImageKey(int page, const QSize &size, bool dark) {
+    return QStringLiteral("%1:%2x%3:%4").arg(page).arg(size.width()).arg(size.height()).arg(dark);
+}
+}
+
+// A copy of the open PDF for one background thread, opened by that thread on
+// first use. `closed` tells work still queued for a closed book to stop.
+struct PdfBackground {
+    explicit PdfBackground(const QString &path) : path(path) {}
+    Poppler::Document *open() {
+        if (!document) {
+            document = Poppler::Document::load(path);
+            if (document)
+                setPdfHints(document.get());
+        }
+        return document && !document->isLocked() ? document.get() : nullptr;
+    }
+    const QString path;
+    std::atomic<bool> closed{false};
+    std::unique_ptr<Poppler::Document> document;
+};
+
 Reader::Reader(Library *library, Preferences *preferences, QObject *parent)
     : QObject(parent), m_library(library), m_preferences(preferences),
       m_imageHandler(new ImageHandler(&m_bookImages, this)) {
     m_pdfImages.setMaxCost(160 * 1024);
+    m_renderPool.setMaxThreadCount(1);
+    m_textPool.setMaxThreadCount(1);
     m_bookImages.setMaxCost(160 * 1024);
     m_saveTimer.setSingleShot(true);
     m_saveTimer.setInterval(800);
@@ -615,9 +661,7 @@ bool Reader::loadPdf(const QString &path) {
         setError(m_pdf ? tr("This PDF is password protected.") : tr("This PDF is damaged or not a PDF."));
         return false;
     }
-    m_pdf->setRenderHint(Poppler::Document::Antialiasing);
-    m_pdf->setRenderHint(Poppler::Document::TextAntialiasing);
-    m_pdf->setRenderHint(Poppler::Document::TextHinting);
+    setPdfHints(m_pdf.get());
     std::function<void(const QList<Poppler::OutlineItem> &, int)> walk = [&](const QList<Poppler::OutlineItem> &items, int level) {
         for (const auto &item : items) {
             const auto destination = item.destination();
@@ -630,6 +674,22 @@ bool Reader::loadPdf(const QString &path) {
     for (int i = 0; i < m_pdf->numPages(); ++i)
         m_chapterPaths << QString::number(i);
     measurePdf();
+    m_pdfRender = std::make_shared<PdfBackground>(path);
+    // Every page's text, read once in the background, so a search reads
+    // memory instead of asking Poppler for the whole book again (two
+    // seconds for a thousand pages).
+    auto text = m_pdfTextSource = std::make_shared<PdfBackground>(path);
+    const int pages = m_pdf->numPages();
+    m_pdfText = QtConcurrent::run(&m_textPool, [text, pages] {
+        QStringList texts;
+        Poppler::Document *document = text->open();
+        for (int page = 0; page < pages && document && !text->closed; ++page) {
+            const auto pdfPage = document->page(page);
+            texts << (pdfPage ? pdfPage->text(QRectF()) : QString());
+        }
+        text->document.reset();
+        return texts;
+    });
     return true;
 }
 
@@ -704,6 +764,14 @@ void Reader::close() {
     m_imageSizes.clear();
     m_bookImages.clear();
     m_pdf.reset();
+    for (const auto &background : {m_pdfRender, m_pdfTextSource})
+        if (background)
+            background->closed = true;
+    m_pdfRender.reset();
+    m_pdfTextSource.reset();
+    m_pdfPending.clear();
+    m_pdfText = {};
+    m_pdfRenderedAhead = 0;
     m_pdfWordCache.clear();
     m_pdfImages.clear();
     m_pdfSearchHits.clear();
@@ -1437,12 +1505,18 @@ void Reader::paint(QPainter *painter, const QSizeF &) {
         return;
     painter->setRenderHint(QPainter::Antialiasing);
     painter->setRenderHint(QPainter::SmoothPixmapTransform);
+    const QTransform device = painter->deviceTransform();
+    m_deviceScale = QTransform::fromScale(device.m11(), device.m22());
     for (int column = 0; column < m_columns && m_page + column < pageCount(); ++column) {
         if (m_pdf)
             paintPdf(painter, column);
         else
             paintEpub(painter, column);
     }
+    // Queued: paint may run on Qt Quick's render thread, and working out the
+    // next page's size can take a moment that shouldn't hold up this frame.
+    if (m_pdf)
+        QMetaObject::invokeMethod(this, &Reader::prefetchPdf, Qt::QueuedConnection);
 }
 
 void Reader::paintEpub(QPainter *painter, int column) {
@@ -1534,21 +1608,66 @@ QTransform Reader::pdfTransform(int column) const {
 
 QImage Reader::pdfImage(int page, const QSize &size) const {
     const bool dark = m_preferences->darkPage();
-    const QString key = QStringLiteral("%1:%2x%3:%4").arg(page).arg(size.width()).arg(size.height()).arg(dark);
+    const QString key = pdfImageKey(page, size, dark);
     if (QImage *cached = m_pdfImages.object(key))
         return *cached;
-    const auto pdfPage = m_pdf->page(page);
-    if (!pdfPage)
-        return {};
-    const double dpi = 72.0 * size.width() / pdfPage->pageSizeF().width();
-    QImage image = pdfPage->renderToImage(dpi, dpi);
+    // Rendered ahead for this turn: take it, or wait for it if it's still
+    // being drawn rather than draw it a second time.
+    QImage image;
+    const auto pending = m_pdfPending.find(key);
+    if (pending != m_pdfPending.end()) {
+        image = pending->result();
+        m_pdfPending.erase(pending);
+        if (!image.isNull())
+            ++m_pdfRenderedAhead;
+    }
+    if (image.isNull())
+        image = renderPdfPage(m_pdf.get(), page, size, dark);
     if (image.isNull())
         return {};
-    // Dark themes read a PDF as light text on dark, like the rest of the book.
-    if (dark)
-        image.invertPixels();
     m_pdfImages.insert(key, new QImage(image), qMax<qsizetype>(1, image.sizeInBytes() / 1024));
     return image;
+}
+
+QSizeF Reader::pdfViewSize(int page, int column) const {
+    const QSizeF points = m_pdf->page(page)->pageSizeF();
+    if (m_fitText)
+        return points * fitScale(page);
+    const QRectF rect = columnRect(column);
+    return points * qMin(rect.width() / points.width(), rect.height() / points.height());
+}
+
+QSize Reader::pdfPixelSize(int page, int column, const QTransform &device) const {
+    const QSizeF view = pdfViewSize(page, column);
+    return QSize(qRound(view.width() * device.m11()), qRound(view.height() * device.m22()));
+}
+
+void Reader::prefetchPdf() {
+    if (!m_pdf || !m_pdfRender || m_deviceScale.m11() <= 0)
+        return;
+    const bool dark = m_preferences->darkPage();
+    // In fit text the next slices are the same page, already drawn; the
+    // page after them is the one to have ready.
+    const int first = m_page + m_columns;
+    QSet<QString> wanted;
+    for (int column = 0; column < m_columns && first + column < pageCount(); ++column) {
+        const int page = first + column;
+        const QSize size = pdfPixelSize(page, column, m_deviceScale);
+        if (size.isEmpty())
+            continue;
+        const QString key = pdfImageKey(page, size, dark);
+        wanted << key;
+        if (m_pdfImages.contains(key) || m_pdfPending.contains(key))
+            continue;
+        auto background = m_pdfRender;
+        m_pdfPending.insert(key, QtConcurrent::run(&m_renderPool, [background, page, size, dark] {
+            Poppler::Document *document = background->closed ? nullptr : background->open();
+            return document ? renderPdfPage(document, page, size, dark) : QImage();
+        }));
+    }
+    // A jump elsewhere leaves pages nobody will turn to.
+    for (auto it = m_pdfPending.begin(); it != m_pdfPending.end();)
+        it = wanted.contains(it.key()) ? std::next(it) : m_pdfPending.erase(it);
 }
 
 void Reader::paintPdf(QPainter *painter, int column) {
@@ -1571,7 +1690,10 @@ void Reader::paintPdf(QPainter *painter, int column) {
     // ratio, so at 1.6 (gargoyle) a page rendered at the logical size was
     // stretched 1.6 times and every letter went soft.
     const QRectF onScreen = painter->deviceTransform().mapRect(target);
-    const QRect pixels(qRound(onScreen.x()), qRound(onScreen.y()), qRound(onScreen.width()), qRound(onScreen.height()));
+    // The size comes from pdfPixelSize, as the page rendered ahead was, so
+    // the two agree to the pixel and the one ahead is used.
+    const QRect pixels(QPoint(qRound(onScreen.x()), qRound(onScreen.y())),
+                       pdfPixelSize(page, column, painter->deviceTransform()));
     const QImage image = pdfImage(page, pixels.size());
     if (!image.isNull()) {
         const qreal surface = painter->device() ? painter->device()->devicePixelRatioF() : 1.0;
@@ -2347,8 +2469,10 @@ void Reader::search(const QString &query) {
                                {"after", (after.startsWith(' ') ? " " : "") + after.simplified() + "…"}};
         };
         if (m_pdf) {
+            // Waits for the text read since the book opened, if it isn't done.
+            const QStringList texts = m_pdfText.isCanceled() ? QStringList() : m_pdfText.result();
             for (int page = 0; page < pageCount() && m_searchResults.size() < limit; ++page) {
-                const QString text = m_pdf->page(page)->text(QRectF());
+                const QString text = page < texts.size() ? texts[page] : m_pdf->page(page)->text(QRectF());
                 for (int at = text.indexOf(needle, 0, Qt::CaseInsensitive); at >= 0 && m_searchResults.size() < limit;
                      at = text.indexOf(needle, at + needle.size(), Qt::CaseInsensitive)) {
                     auto result = snippet(text, at, needle.size());

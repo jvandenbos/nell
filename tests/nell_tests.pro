@@ -1,4 +1,4 @@
-QT += core gui quick quickcontrols2 testlib dbus network
+QT += core gui quick quickcontrols2 testlib dbus network concurrent
 CONFIG += c++17 testcase link_pkgconfig
 PKGCONFIG += poppler-qt6 zlib
 TARGET = nell_tests

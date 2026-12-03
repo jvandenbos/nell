@@ -35,7 +35,7 @@ way is finished by the next one; problems go to stderr.
 | --- | --- |
 | `library.{h,cpp}` | The list of books and each book's saved marks. Every write locks the file, rereads it, and merges (see [file-formats.md](file-formats.md)), so two Nells don't lose each other's changes. A book is identified by the first 16 hex digits of the SHA-256 of its file, so a moved or re-added file keeps its notes; the full digest, size, and time are kept too, so a file changed in place is noticed on open and becomes a new entry instead of inheriting notes made on other text. Books are never written to. |
 | `epub.{h,cpp}` | Unpacks an EPUB with `bsdtar` into `~/.cache/nell/<id>/` and reads the OPF: metadata, spine (reading order), and the table of contents from `nav.xhtml` or the NCX. |
-| `reader.{h,cpp}` | The open book. EPUB chapters load into a `QTextDocument` subclass (`BookDocument`) and are laid out at the window's page size; PDFs are rendered by Poppler. Owns bookmarks, highlights, words, undo/redo, search, and the reading-speed estimate. |
+| `reader.{h,cpp}` | The open book. EPUB chapters load into a `QTextDocument` subclass (`BookDocument`) and are laid out at the window's page size; PDFs are rendered by Poppler. Owns bookmarks, highlights, words, undo/redo, search, and the reading-speed estimate. For a PDF it also keeps two background copies of the document, each used by a one-thread pool, since a Poppler document mustn't be shared between threads: one renders the next spread after each paint, at the exact pixel size the turn will ask for, and one reads every page's text once for search. |
 | `pageview.{h,cpp}` | The `QQuickPaintedItem` that paints the current page or spread and turns clicks and drags into page turns, selections, links, and highlight picks. It keeps no state. |
 | `preferences.{h,cpp}` | Reading settings and the learned reading speed. A change that moves text (font, size, spacing, margins) emits `layoutChanged` so the Reader paginates again; a color change only repaints. |
 | `theme.{h,cpp}` | Watches the Omarchy theme directory and exposes its colors, accent, and window rounding live. |
@@ -94,6 +94,15 @@ pick the same, and are saved with the book as `fitText`.
 The theme watcher, the translator, and the portal file chooser follow the
 versions in Omacut, Monologue, and Hype (the Omarchy apps by David Heinemeier
 Hansson), so Nell behaves like its neighbours on the desktop.
+
+## Speed
+
+`bin/bench <book> [width height columns] [query…]` builds
+`tests/bench/nell_bench.cpp` from the same sources and times, headless and on a
+throwaway library: adding and opening the book, forty page turns forward (each
+after a 300 ms pause, as a reader would pause) and back, and each search twice.
+It also says how many pages turned to were already rendered ahead. Use it before
+and after any change meant to make Nell faster.
 
 ## Tests
 

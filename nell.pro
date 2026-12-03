@@ -1,4 +1,4 @@
-QT += core gui qml quick quickcontrols2 dbus network
+QT += core gui qml quick quickcontrols2 dbus network concurrent
 
 CONFIG += c++17 release link_pkgconfig
 PKGCONFIG += poppler-qt6 zlib

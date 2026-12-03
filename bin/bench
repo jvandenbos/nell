@@ -1,0 +1,11 @@
+#!/bin/sh
+# Times opening a book, page turns and search, headless, in milliseconds.
+# usage: bin/bench <book> [width height columns] [query...]
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+mkdir -p "$ROOT/build/bench"
+cd "$ROOT/build/bench"
+qmake6 "$ROOT/tests/bench/nell_bench.pro" >/dev/null
+make -j"$(nproc)" >/dev/null
+exec ./nell_bench "$@"

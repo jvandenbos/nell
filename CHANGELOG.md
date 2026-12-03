@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- PDF page turns no longer wait for Poppler. While you read a spread, the
+  next one is rendered in the background, so turning forward takes about
+  10 ms instead of 50 to 120 (measured with `bin/bench` on three PDFs of
+  128 to 1,044 pages, at 1600×1000 with two pages).
+- Searching a PDF reads text taken from every page once, in the background,
+  when the book opens, instead of asking Poppler for the whole book on every
+  search. A search with no matches in a 1,044-page PDF went from 1.9 s
+  to 14 ms.
+
+### Added
+
+- `bin/bench <book>` times opening a book, page turns and searches,
+  headless, on a throwaway copy of the library.
+
 ## [1.0.0] - 2026-11-30
 
 Nell is 1.0: an EPUB and PDF reader for Omarchy that has been read on daily

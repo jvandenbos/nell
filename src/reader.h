@@ -2,6 +2,7 @@
 
 #include <QCache>
 #include <QElapsedTimer>
+#include <QFuture>
 #include <QHash>
 #include <QImage>
 #include <QJsonArray>
@@ -10,7 +11,9 @@
 #include <QRectF>
 #include <QSet>
 #include <QSizeF>
+#include <QThreadPool>
 #include <QTimer>
+#include <QTransform>
 #include <QVariantList>
 #include <functional>
 #include <memory>
@@ -25,6 +28,7 @@ class ReadingRecord;
 class Preferences;
 class QPainter;
 namespace Poppler { class Document; }
+struct PdfBackground;
 
 // The book that's open: its pages at the current window size and settings,
 // where the reader is, and what they've marked.
@@ -188,6 +192,9 @@ public:
 
     // For the page view, in its own coordinates.
     void paint(QPainter *painter, const QSizeF &size);
+    // PDF pages painted from a render done ahead of the turn, since the
+    // book opened: for the tests and bin/bench, to see it's being used.
+    int pdfPagesRenderedAhead() const { return m_pdfRenderedAhead; }
     int columnAt(const QPointF &point) const;
     int positionAt(int column, const QPointF &point) const;
     // Where a drag that started in anchorColumn has reached, as a position
@@ -320,6 +327,14 @@ private:
     QTransform pdfTransform(int column) const;
     const QList<Word> &pdfWords(int page) const;
     QImage pdfImage(int page, const QSize &size) const;
+    // The size a PDF page is drawn at in the view's coordinates, and in
+    // screen pixels under the painter's transform.
+    QSizeF pdfViewSize(int page, int column) const;
+    QSize pdfPixelSize(int page, int column, const QTransform &device) const;
+    // Renders the pages the next page turn shows, in the background.
+    void prefetchPdf();
+    // How many PDF pages were painted from a render done ahead of the turn.
+    mutable int m_pdfRenderedAhead = 0;
     void paintEpub(QPainter *painter, int column);
     void paintPdf(QPainter *painter, int column);
     QList<QRectF> pdfRects(int page, int start, int end) const;
@@ -364,6 +379,17 @@ private:
     std::unique_ptr<Poppler::Document> m_pdf;
     mutable QHash<int, QList<Word>> m_pdfWordCache;
     mutable QCache<QString, QImage> m_pdfImages;
+    // Poppler documents mustn't be used from two threads at once, so the
+    // background work gets copies of its own: one renders the pages the next
+    // turn shows, one reads every page's text once for search. Each pool has
+    // one thread, so each copy is only ever used by one thread at a time.
+    std::shared_ptr<PdfBackground> m_pdfRender, m_pdfTextSource;
+    QThreadPool m_renderPool, m_textPool;
+    mutable QHash<QString, QFuture<QImage>> m_pdfPending;
+    QFuture<QStringList> m_pdfText;
+    // The painter's scale when the view was last painted: Qt Quick hands
+    // the screen's scale over as a transform (see paintPdf).
+    QTransform m_deviceScale;
     double m_pdfCharactersPerPage = 1800;
     QHash<int, QList<QRectF>> m_pdfSearchHits;
     double m_pdfBodySize = 0;

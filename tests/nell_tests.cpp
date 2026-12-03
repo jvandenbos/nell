@@ -808,6 +808,57 @@ private slots:
     // reach the screen as Poppler drew it, pixel for pixel. Drawn off the
     // pixel grid or a pixel off in size, it gets resampled and the letters go
     // soft.
+    void pdfPagesRenderedAheadMatchOnesRenderedOnTheTurn_data()
+    {
+        QTest::addColumn<QString>("theme");
+        QTest::newRow("light") << "paper";
+        QTest::newRow("dark") << "night";
+    }
+
+    // The next spread is rendered in the background while the reader is on
+    // this one. It has to be used, and has to be exactly what rendering on
+    // the turn would have drawn, at gargoyle's 1.6 scale and in a dark theme.
+    void pdfPagesRenderedAheadMatchOnesRenderedOnTheTurn()
+    {
+        QFETCH(QString, theme);
+        QTemporaryDir dir;
+        Library library(dir.path() + "/data", dir.path() + "/cache");
+        Preferences preferences(nullptr, dir.path() + "/nell.conf");
+        preferences.setReadingTheme(theme);
+        QCOMPARE(preferences.darkPage(), theme == "night");
+        const QString id = library.add(makeTextPdf(dir.path() + "/large.pdf", 20, 6));
+        QVERIFY2(!id.isEmpty(), qPrintable(library.error()));
+        const qreal ratio = 1.6;
+        auto paintView = [&](Reader &reader) {
+            QImage image(QSize(1203, 651) * ratio, QImage::Format_ARGB32_Premultiplied);
+            image.fill(Qt::white);
+            QPainter painter(&image);
+            painter.scale(ratio, ratio);
+            reader.paint(&painter, QSizeF(1203, 651));
+            return image;
+        };
+
+        Reader ahead(&library, &preferences);
+        QVERIFY(ahead.openBook(id));
+        ahead.setGeometry(1203, 651, 2, 40);
+        QCOMPARE(ahead.columns(), 2);
+        paintView(ahead);
+        QCoreApplication::processEvents();
+        ahead.next();
+        QCOMPARE(ahead.page(), 2);
+        const QImage turned = paintView(ahead);
+        QCOMPARE(ahead.pdfPagesRenderedAhead(), 2);
+
+        Reader direct(&library, &preferences);
+        QVERIFY(direct.openBook(id));
+        direct.setGeometry(1203, 651, 2, 40);
+        direct.goToPage(2);
+        QCOMPARE(direct.page(), 2);
+        const QImage onTheTurn = paintView(direct);
+        QCOMPARE(direct.pdfPagesRenderedAhead(), 0);
+        QVERIFY(turned == onTheTurn);
+    }
+
     void pdfPagesAreNotResampledAtFractionalScale_data()
     {
         QTest::addColumn<bool>("quick");

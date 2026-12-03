@@ -201,6 +201,7 @@ PDFs, `bsdtar` (libarchive) to unpack EPUBs, and zlib to read dictionaries.
 ```sh
 bin/build     # build/nell
 bin/test      # the Qt Test suite, offscreen
+bin/bench <book>   # times opening it, page turns and search, in ms
 bin/install   # build and install the Arch package, so it's in the app launcher
 ```
 
